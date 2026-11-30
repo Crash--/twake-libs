@@ -219,16 +219,21 @@ export const NewVersionDialog = ({
   const offeredBuild = offered?.build ?? null
   useEffect(() => {
     if (offeredBuild === null) return
+    const closeOffer = (): void => {
+      declined.current.add(offeredBuild)
+      setOffered(null)
+    }
     const onStorage = (event: StorageEvent): void => {
       if (
         event.key === declinedKey(appName) &&
         event.newValue === offeredBuild
       ) {
-        declined.current.add(offeredBuild)
-        setOffered(null)
+        closeOffer()
       }
     }
     window.addEventListener('storage', onStorage)
+    // A decline written before the listener was there sent its event to no one
+    if (isDeclinedHere(appName, offeredBuild)) closeOffer()
     return (): void => window.removeEventListener('storage', onStorage)
   }, [appName, offeredBuild])
 

@@ -117,6 +117,30 @@ describe('NewVersionDialog, « Not now » remembered by the browser', () => {
     expect(dialog()).toBe(null)
   })
 
+  it('closes the offer when another tab declined the build before this one listened', async () => {
+    // The check reads nothing; the decline of another tab lands right after,
+    // before the listener, its storage event lost
+    const key = 'twake-new-version:declined:Twake Mail'
+    let reads = 0
+    const getItem = vi
+      .spyOn(Storage.prototype, 'getItem')
+      .mockImplementation((name: string) => {
+        if (name !== key) return null
+        reads += 1
+        return reads === 1 ? null : 'b2'
+      })
+    try {
+      const { fetchServed } = openTab('b2')
+      await check()
+
+      expect(fetchServed).toHaveBeenCalled()
+      expect(reads).toBeGreaterThan(0)
+      await waitFor(() => expect(dialog()).toBe(null))
+    } finally {
+      getItem.mockRestore()
+    }
+  })
+
   it('keeps the offer when another tab declines another build or app', async () => {
     openTab('b2')
     await check()
