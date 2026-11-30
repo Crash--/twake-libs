@@ -55,7 +55,7 @@ Every 10 minutes, when the tab gets the focus, becomes visible again or comes ba
 
 ### What the user sees
 
-A dialog titled « What's new in <appName> », with the text « An update just arrived. Reload to get it. », centred, and « Not now » (a text button) and « Reload » side by side, centred. With `image`, a banner above the title shows the illustration. « Not now », Escape or a click outside decline that build for the life of the tab: the dialog comes back only for a build not declined yet, so a rollback to a declined build is not offered again.
+A dialog titled « What's new in <appName> », with the text « An update just arrived. Reload to get it. », centred, and « Not now » (a text button) and « Reload » side by side, centred. With `image`, a banner above the title shows the illustration. « Not now », Escape or a click outside decline that build in every tab of the browser, remembered under `appName` in the local storage: the dialog already open in the other tabs closes, and it comes back only for a build not declined yet, so a rollback to a declined build is not offered again in that tab. A browser that refuses the storage remembers the choice for the life of the tab.
 
 ### Patch notes
 

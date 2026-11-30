@@ -57,6 +57,7 @@ const dialog = (): HTMLElement | null =>
 
 afterEach(() => {
   vi.useRealTimers()
+  window.localStorage.clear()
 })
 
 describe('NewVersionDialog', () => {
