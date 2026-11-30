@@ -34,7 +34,7 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 
 ## 2026-11-30, [UX] « Not now » holds in every tab until the next build
 
-- Decision: « Not now », Escape or a click outside decline the offered build in every tab of the browser: the browser remembers the last declined build under `appName` in the local storage, and the dialog comes back only for another build. A browser that refuses the storage keeps the choice for the life of the tab.
-- Decided by: Crash-- (CTO), 2026-11-30
+- Decision: « Not now », Escape or a click outside decline the offered build in every tab of the browser: the browser remembers the last declined build under `appName` in the local storage, the dialog already open in the other tabs closes, and it comes back only for another build. A browser that refuses the storage keeps the choice for the life of the tab.
+- Decided by: Crash-- (CTO), Paseo, 2026-11-30
 - Why: declined for one tab only, the dialog came back in each open tab and each framed copy of the app at every deployment.
 - Scope: every app.
