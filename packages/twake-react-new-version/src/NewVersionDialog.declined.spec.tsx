@@ -97,4 +97,58 @@ describe('NewVersionDialog, « Not now » remembered by the browser', () => {
       getItem.mockRestore()
     }
   })
+
+  it('closes the offer of an open tab once another tab declines that build', async () => {
+    openTab('b2')
+    await check()
+    await screen.findByRole('dialog')
+
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: 'twake-new-version:declined:Twake Mail',
+          newValue: 'b2'
+        })
+      )
+    })
+
+    await waitFor(() => expect(dialog()).toBe(null))
+    await check()
+    expect(dialog()).toBe(null)
+  })
+
+  it('keeps the offer when another tab declines another build or app', async () => {
+    openTab('b2')
+    await check()
+    await screen.findByRole('dialog')
+
+    act(() => {
+      for (const [key, newValue] of [
+        ['twake-new-version:declined:Twake Mail', 'b1'],
+        ['twake-new-version:declined:Twake Chat', 'b2']
+      ]) {
+        window.dispatchEvent(new StorageEvent('storage', { key, newValue }))
+      }
+    })
+
+    expect(dialog()).toBeInTheDocument()
+  })
+
+  it('declines for the tab when the storage refuses the write', async () => {
+    const setItem = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('quota')
+      })
+    try {
+      await declineIn('b2')
+    } finally {
+      setItem.mockRestore()
+    }
+
+    openTab('b2')
+    await check()
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
 })
