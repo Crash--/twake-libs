@@ -48,7 +48,7 @@ export interface WebSocketConnection {
   isOpen: boolean
   /** Incremented on every successful (re)connection. */
   epoch: number
-  /** Last socket error, raw. Translate at render time. */
+  /** Last socket error, raw, cleared once the socket is open again. Translate at render time. */
   error: Event | null
   clearError: () => void
   /** Reset backoff and force a new connection attempt. */
@@ -151,13 +151,27 @@ export function useWebSocketConnection({
     setShouldConnect(previous => !previous)
   }, [clearReconnectTimeout])
 
-  // Reset backoff on successful connection
+  // A new attempt would abort the pending one, and an aborted attempt that
+  // opens its socket closes it without scheduling a retry: let the pending
+  // attempt finish, with a full set of retries should it fail.
+  const reconnectIfClosed = useCallback(() => {
+    if (isOpenRef.current || !enabledRef.current) return
+    if (isConnectingRef.current) {
+      reconnectAttemptsRef.current = 0
+      return
+    }
+    reconnect()
+  }, [reconnect])
+
+  // Reset backoff on successful connection. The error of a failed attempt is
+  // over once the socket is open again.
   useEffect(() => {
     if (!isOpen) return
     clearConnectTimeout()
     didConnectTimeoutRef.current = false
     reconnectAttemptsRef.current = 0
     clearReconnectTimeout()
+    setError(null)
   }, [isOpen, clearConnectTimeout, clearReconnectTimeout])
 
   // Connection lifecycle
@@ -214,6 +228,19 @@ export function useWebSocketConnection({
       } finally {
         isConnectingRef.current = false
         setWebSocketConnecting(false)
+        // The helper swallows its errors, so a failed attempt relies on the
+        // connect timeout to retry. Going offline cleared it: retry here.
+        const hasNoRetryPending =
+          connectTimeoutRef.current === null &&
+          reconnectTimeoutRef.current === null
+        if (
+          !abortController.signal.aborted &&
+          !isOpenRef.current &&
+          hasNoRetryPending &&
+          navigator.onLine
+        ) {
+          scheduleReconnect()
+        }
       }
     }
 
@@ -239,9 +266,7 @@ export function useWebSocketConnection({
 
   // Browser online/offline
   useEffect(() => {
-    const handleOnline = (): void => {
-      if (!isOpenRef.current && enabledRef.current) reconnect()
-    }
+    const handleOnline = (): void => reconnectIfClosed()
     const handleOffline = (): void => {
       closeWebSocketConnection(socketRef, setIsSocketOpen)
       clearReconnectTimeout()
@@ -254,7 +279,25 @@ export function useWebSocketConnection({
       window.removeEventListener('online', handleOnline)
       window.removeEventListener('offline', handleOffline)
     }
-  }, [reconnect, clearReconnectTimeout, clearConnectTimeout, setIsSocketOpen])
+  }, [
+    reconnectIfClosed,
+    clearReconnectTimeout,
+    clearConnectTimeout,
+    setIsSocketOpen
+  ])
+
+  // A sleeping tab (laptop lid closed, mobile app in background) loses its
+  // socket and may use up its reconnection attempts: start again on wake-up.
+  useEffect(() => {
+    const handleVisibilityChange = (): void => {
+      if (document.visibilityState !== 'visible') return
+      reconnectIfClosed()
+    }
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    return (): void => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+    }
+  }, [reconnectIfClosed])
 
   // Ping / dead-connection detection
   useEffect(() => {
