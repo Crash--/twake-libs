@@ -1,3 +1,12 @@
+## @linagora/twake-react-new-version [1.3.1](https://github.com/linagora/twake-libs/compare/@linagora/twake-react-new-version@1.3.0...@linagora/twake-react-new-version@1.3.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **twake-react-new-version:** Close the offer in the other tabs once declined ([59d1a12](https://github.com/linagora/twake-libs/commit/59d1a12dbb07f364fb31c3df934329445344bb9e))
+* **twake-react-new-version:** Read the declined build again once the listener is set ([b93b8e1](https://github.com/linagora/twake-libs/commit/b93b8e1d81c80668bb0d495e862d1a98f751813d))
+* **twake-react-new-version:** Remember « Not now » in every tab until the next build ([215139f](https://github.com/linagora/twake-libs/commit/215139fbed0f127d476c69d93e3ebcc7dc4ca9e2))
+
 # @linagora/twake-react-new-version [1.3.0](https://github.com/linagora/twake-libs/compare/@linagora/twake-react-new-version@1.2.2...@linagora/twake-react-new-version@1.3.0) (2026-11-26)
 
 
