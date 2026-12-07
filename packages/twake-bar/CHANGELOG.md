@@ -1,3 +1,10 @@
+# @linagora/twake-bar [1.4.0](https://github.com/linagora/twake-libs/compare/@linagora/twake-bar@1.3.2...@linagora/twake-bar@1.4.0) (2026-12-07)
+
+
+### Features
+
+* **twake-bar:** Take the help link from the cozy.help.url flag ([b932688](https://github.com/linagora/twake-libs/commit/b932688cc3ad54335c3483aa9373a91e12f8aff0))
+
 ## @linagora/twake-bar [1.3.2](https://github.com/linagora/twake-libs/compare/@linagora/twake-bar@1.3.1...@linagora/twake-bar@1.3.2) (2026-11-26)
 
 
