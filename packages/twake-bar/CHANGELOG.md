@@ -1,3 +1,11 @@
+## @linagora/twake-bar [1.4.1](https://github.com/linagora/twake-libs/compare/@linagora/twake-bar@1.4.0...@linagora/twake-bar@1.4.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **twake-bar:** Keep the help link of the context when the flags fail ([3142a40](https://github.com/linagora/twake-libs/commit/3142a408274c282d7b2635721ad0422901c90420))
+* **twake-bar:** Read the cozy.help.url flag nested in an object ([4a6c18f](https://github.com/linagora/twake-libs/commit/4a6c18f8cbcfebefbae7ff45e2fb1864eae4c8c8))
+
 # @linagora/twake-bar [1.4.0](https://github.com/linagora/twake-libs/compare/@linagora/twake-bar@1.3.2...@linagora/twake-bar@1.4.0) (2026-12-07)
 
 
