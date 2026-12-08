@@ -1,3 +1,15 @@
+# @linagora/twake-embed [3.8.0](https://github.com/linagora/twake-libs/compare/@linagora/twake-embed@3.7.1...@linagora/twake-embed@3.8.0) (2026-12-08)
+
+
+### Bug Fixes
+
+* **twake-embed:** Report the content back at its top when a scroll watch stops ([af32b3b](https://github.com/linagora/twake-libs/commit/af32b3b68fa7dbb649b235ec657e2c274923e2af))
+
+
+### Features
+
+* **twake-embed:** Report whether the app's content left its top ([dac7cdc](https://github.com/linagora/twake-libs/commit/dac7cdc1079234f2991fdc6e32e32e5b41cb4d9f))
+
 ## @linagora/twake-embed [3.7.1](https://github.com/linagora/twake-libs/compare/@linagora/twake-embed@3.7.0...@linagora/twake-embed@3.7.1) (2026-11-18)
 
 
