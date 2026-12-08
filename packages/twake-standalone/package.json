@@ -1,6 +1,6 @@
 {
   "name": "@linagora/twake-standalone",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Twake libs for hosts without a bundler: one script with the <twake-bar> element and the Twake SDK",
   "author": "Twake",
   "license": "MIT",
