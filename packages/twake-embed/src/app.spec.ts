@@ -29,6 +29,16 @@ function posted(parent: Window): unknown[][] {
   )
 }
 
+function scrolls(parent: Window): unknown[][] {
+  return posted(parent).filter(
+    ([data]) => (data as { type: string }).type === 'twake-embed:scroll'
+  )
+}
+
+function scroll(scrolled: boolean): unknown[] {
+  return [{ type: 'twake-embed:scroll', scrolled }, HOST]
+}
+
 function asked(parent: Window): number {
   return ((posts.get(parent)?.mock.calls ?? []) as unknown[][]).filter(
     ([data, target]) =>
@@ -157,6 +167,56 @@ describe('connectToTwakeSpace', () => {
       { type: 'twake-embed:badges', badges: [] },
       HOST
     ])
+    space?.disconnect()
+  })
+
+  it('reports a change of scroll only, and a scrolled content again to a host that greets later', () => {
+    const parent = fakeParent()
+    const space = connect(parent)
+
+    space?.reportScroll(true)
+    expect(posted(parent)).toEqual([])
+
+    fromHost(parent, hello)
+    expect(scrolls(parent)).toEqual([scroll(true)])
+
+    space?.reportScroll(true)
+    space?.reportScroll(false)
+    expect(scrolls(parent)).toEqual([scroll(true), scroll(false)])
+    space?.disconnect()
+  })
+
+  it('watches the scroll of an element', () => {
+    const parent = fakeParent()
+    const space = connect(parent)
+    fromHost(parent, hello)
+    const list = document.createElement('div')
+
+    const stop = space?.watchScroll(list)
+    list.scrollTop = 120
+    list.dispatchEvent(new Event('scroll'))
+    list.scrollTop = 0
+    list.dispatchEvent(new Event('scroll'))
+    stop?.()
+    list.scrollTop = 40
+    list.dispatchEvent(new Event('scroll'))
+
+    expect(scrolls(parent)).toEqual([scroll(true), scroll(false)])
+    space?.disconnect()
+  })
+
+  it('reports the content back at its top once it stops watching a scrolled element', () => {
+    const parent = fakeParent()
+    const space = connect(parent)
+    fromHost(parent, hello)
+    const list = document.createElement('div')
+
+    const stop = space?.watchScroll(list)
+    list.scrollTop = 120
+    list.dispatchEvent(new Event('scroll'))
+    stop?.()
+
+    expect(scrolls(parent)).toEqual([scroll(true), scroll(false)])
     space?.disconnect()
   })
 

@@ -1,3 +1,15 @@
+# @linagora/twake-feedback [2.0.0](https://github.com/linagora/twake-libs/compare/@linagora/twake-feedback@1.1.4...@linagora/twake-feedback@2.0.0) (2026-12-10)
+
+
+* feat(twake-feedback)!: Replace the floating button by a bar button ([#103](https://github.com/linagora/twake-libs/issues/103)) ([29f1b12](https://github.com/linagora/twake-libs/commit/29f1b12fe354a999f960c6ce02a003b30af3be9e))
+
+
+### BREAKING CHANGES
+
+* FeedbackButton is removed; use FeedbackBarButton in a top bar slot.
+
+Co-authored-by: Clement Guyon <cguyon@linagora.com>
+
 ## @linagora/twake-feedback [1.1.4](https://github.com/linagora/twake-libs/compare/@linagora/twake-feedback@1.1.3...@linagora/twake-feedback@1.1.4) (2026-11-26)
 
 

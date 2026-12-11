@@ -1,3 +1,17 @@
+# @linagora/twake-sdk [1.4.0](https://github.com/linagora/twake-libs/compare/@linagora/twake-sdk@1.3.4...@linagora/twake-sdk@1.4.0) (2026-12-09)
+
+
+### Bug Fixes
+
+* **twake-sdk:** Retry a late 401 with the token already refreshed ([0fffbeb](https://github.com/linagora/twake-libs/commit/0fffbeb38b25db8fbbc3da4a1bcfc1890e0daf60))
+* **twake-sdk:** Stay logged out when the token arrives after a logout ([78fa1e7](https://github.com/linagora/twake-libs/commit/78fa1e7d34079bd2aa25c518c70d607b67b1a004))
+
+
+### Features
+
+* **twake-sdk:** Let the host give the platform token itself ([99f8055](https://github.com/linagora/twake-libs/commit/99f8055975102b0d8acdb78a11fec2a64a88fd34))
+* **twake-sdk:** Make a request wait for the token asked at creation ([e66ef49](https://github.com/linagora/twake-libs/commit/e66ef490234b1c31a3abdd953b156356312de52f))
+
 ## @linagora/twake-sdk [1.3.4](https://github.com/linagora/twake-libs/compare/@linagora/twake-sdk@1.3.3...@linagora/twake-sdk@1.3.4) (2026-11-26)
 
 

@@ -1,5 +1,12 @@
-import { exchangeIdToken, refreshCredentials, SdkAuthError } from './auth.js'
+import {
+  exchangeIdToken,
+  linkedAppSlug,
+  refreshCredentials,
+  SdkAuthError
+} from './auth.js'
 import type {
+  AccessTokenProvider,
+  AccessTokenReason,
   App,
   Context,
   Credentials,
@@ -117,6 +124,14 @@ export interface Sdk {
   createIntent(request: IntentRequest): Promise<Intent>
 }
 
+/** A token of the platform, and how to get the next one once it is refused */
+interface Session {
+  accessToken: string
+  /** Slug of the container app the token is linked to, null without one */
+  appSlug: string | null
+  renew(): Promise<Session>
+}
+
 interface JsonApiDoc<A> {
   id: string
   type: string
@@ -171,11 +186,22 @@ const flatten = <A extends object>(
 })
 
 export function createSdk(options: SdkOptions): Sdk {
-  const { platformURL, waitingTimeout = WAITING_TIMEOUT } = options
-  let credentials: Credentials | null = null
+  const {
+    platformURL,
+    getAccessToken,
+    waitingTimeout = WAITING_TIMEOUT
+  } = options
+  if (options.idToken && getAccessToken) {
+    throw new Error('[twake-sdk] idToken and getAccessToken do not go together')
+  }
+  let session: Session | null = null
+  // The token asked at creation is on its way
+  let starting = false
+  // A token that arrives after a logout is dropped
+  let logouts = 0
   let status: SdkStatus = 'waiting'
   let waitingTimer: ReturnType<typeof setTimeout> | null = null
-  let refreshing: Promise<Credentials> | null = null
+  let refreshing: Promise<Session> | null = null
   let appUpdateRequested = false
   const listeners = new Set<(status: SdkStatus) => void>()
   // Platform data for the page lifetime, keyed by request path
@@ -193,25 +219,77 @@ export function createSdk(options: SdkOptions): Sdk {
     for (const listener of listeners) listener(status)
   }
 
-  const login = async (idToken: string): Promise<void> => {
-    if (!credentials) setStatus('waiting')
-    try {
-      credentials = await exchangeIdToken(platformURL, idToken)
-    } catch (err: unknown) {
-      if (!credentials) setStatus('public')
-      throw err
+  // Resolves when the SDK leaves `waiting`: a session opened, or none will
+  const waitingOver = (): Promise<void> =>
+    new Promise(resolve => {
+      const stop = (): void => {
+        listeners.delete(stop)
+        resolve()
+      }
+      listeners.add(stop)
+    })
+
+  // Read again after an await: a logout or a renewal may have changed it
+  const currentSession = (): Session | null => session
+
+  // The token of an exchange is renewed with its refresh token
+  const exchangedSession = (credentials: Credentials): Session => ({
+    accessToken: credentials.accessToken,
+    appSlug: credentials.appSlug,
+    renew: async () =>
+      exchangedSession(await refreshCredentials(platformURL, credentials))
+  })
+
+  // The token of the host is renewed by the host. No token, or the refused one
+  // again: the host has no session on the platform, as a refused refresh token
+  const hostSession = async (
+    provider: AccessTokenProvider,
+    reason: AccessTokenReason,
+    refusedToken?: string
+  ): Promise<Session> => {
+    const token = await provider(reason)
+    if (!token?.accessToken || token.accessToken === refusedToken) {
+      throw new SdkAuthError('access_token', 401)
     }
-    setStatus('ready')
-    // The stack lazy-updates an app when it serves its index, never for a
-    // standalone client: reading the app manifest does it, once per page
-    if (credentials.appSlug && !appUpdateRequested) {
-      appUpdateRequested = true
-      sdkFetch(`/apps/${credentials.appSlug}`).catch(() => null)
+    const { accessToken } = token
+    return {
+      accessToken,
+      appSlug: linkedAppSlug(token.scope),
+      renew: () => hostSession(provider, 'expired', accessToken)
     }
   }
 
+  // Opens a session, or replaces the current one
+  const open = async (acquire: () => Promise<Session>): Promise<void> => {
+    if (!session) setStatus('waiting')
+    const logoutsBefore = logouts
+    let opened: Session
+    try {
+      opened = await acquire()
+    } catch (err: unknown) {
+      if (!session) setStatus('public')
+      throw err
+    }
+    // Logged out meanwhile: the token is dropped, the SDK stays `public`
+    if (logouts !== logoutsBefore) throw new SdkError('login', 401)
+    session = opened
+    setStatus('ready')
+    // The stack lazy-updates an app when it serves its index, never for a
+    // standalone client: reading the app manifest does it, once per page
+    if (opened.appSlug && !appUpdateRequested) {
+      appUpdateRequested = true
+      sdkFetch(`/apps/${opened.appSlug}`).catch(() => null)
+    }
+  }
+
+  const login = (idToken: string): Promise<void> =>
+    open(async () =>
+      exchangedSession(await exchangeIdToken(platformURL, idToken))
+    )
+
   const logout = (): void => {
-    credentials = null
+    logouts += 1
+    session = null
     refreshing = null
     cache.clear()
     for (const url of iconURLs.values()) {
@@ -221,40 +299,45 @@ export function createSdk(options: SdkOptions): Sdk {
     setStatus('public')
   }
 
-  // The platform refused the refresh token: the credentials are over
+  // The platform refused the refresh token, or the host has no token any
+  // more: the credentials are over
   const refused = (err: unknown): boolean =>
     err instanceof SdkAuthError && (err.status === 400 || err.status === 401)
 
   // Any other failure (a network error, a 502) is tried again after a delay,
-  // a few times, while the credentials are still the ones being refreshed
-  const refreshWithRetries = async (
-    current: Credentials
-  ): Promise<Credentials> => {
+  // a few times, while the session is still the one the token is asked for
+  const withRetries = async (
+    ask: () => Promise<Session>,
+    current: Session | null
+  ): Promise<Session> => {
     for (let attempt = 1; ; attempt += 1) {
       try {
-        return await refreshCredentials(platformURL, current)
+        return await ask()
       } catch (err: unknown) {
         if (refused(err) || attempt === REFRESH_ATTEMPTS) throw err
         await new Promise(resolve => setTimeout(resolve, REFRESH_RETRY_DELAY))
-        if (credentials !== current) throw err
+        if (session !== current) throw err
       }
     }
   }
 
-  const refresh = (): Promise<Credentials> => {
+  const refreshWithRetries = (current: Session): Promise<Session> =>
+    withRetries(() => current.renew(), current)
+
+  const refresh = (): Promise<Session> => {
     // Concurrent 401s share one refresh
     if (!refreshing) {
-      const current = credentials
+      const current = session
       if (!current) return Promise.reject(new SdkError('access_token', 401))
       // A logout, or a new login, during the retries: this refresh is then
       // about credentials that are over, and leaves the new ones alone
-      const pending: Promise<Credentials> = refreshWithRetries(current)
+      const pending: Promise<Session> = refreshWithRetries(current)
         .then(next => {
-          if (credentials === current) credentials = next
+          if (session === current) session = next
           return next
         })
         .catch((err: unknown) => {
-          if (refused(err) && credentials === current) logout()
+          if (refused(err) && session === current) logout()
           throw err
         })
         .finally(() => {
@@ -286,10 +369,14 @@ export function createSdk(options: SdkOptions): Sdk {
     path: string,
     init: RequestInit = {}
   ): Promise<Response> => {
-    if (!credentials) throw new SdkError(path, 401)
-    const response = await send(path, init, credentials.accessToken)
+    if (!session && starting && status === 'waiting') await waitingOver()
+    const used = currentSession()
+    if (!used) throw new SdkError(path, 401)
+    const response = await send(path, init, used.accessToken)
     if (response.status !== 401) return response
-    const next = await refresh()
+    // Another request had the token renewed meanwhile: no second renewal
+    const latest = currentSession()
+    const next = latest && latest !== used ? latest : await refresh()
     return send(path, init, next.accessToken)
   }
 
@@ -475,7 +562,21 @@ export function createSdk(options: SdkOptions): Sdk {
   }
 
   setStatus('waiting')
-  if (options.idToken) login(options.idToken).catch(() => null)
+  const start = (first: Promise<void>): void => {
+    starting = true
+    first
+      .finally(() => {
+        starting = false
+      })
+      .catch(() => null)
+  }
+  if (options.idToken) {
+    start(login(options.idToken))
+  } else if (getAccessToken) {
+    start(
+      open(() => withRetries(() => hostSession(getAccessToken, 'init'), null))
+    )
+  }
 
   return {
     platformURL,

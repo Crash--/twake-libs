@@ -14,6 +14,11 @@ import {
 import { useExtendI18n, useI18n } from 'twake-i18n'
 
 import { PatchNotes } from './PatchNotes.js'
+import {
+  declinedKey,
+  isDeclinedHere,
+  rememberDeclined
+} from './declinedBuild.js'
 import de from './locales/de.json' with { type: 'json' }
 import en from './locales/en.json' with { type: 'json' }
 import es from './locales/es.json' with { type: 'json' }
@@ -163,11 +168,11 @@ const Banner = ({
 /**
  * « New version available »: offers a reload to a tab that runs an older
  * build than the served one. « Not now », Escape or a click outside decline
- * that build for the life of the tab: the dialog comes back only for a build
- * not declined yet. With `seenNotesKey`, it also shows at load the notes of
- * the running build the user has not seen, and remembers them as seen once
- * shown in either dialog. Mount it once, under the app's `I18n` and twake-mui
- * theme
+ * that build in every tab of the browser (under `appName`): the dialog comes
+ * back only for a build not declined yet. With `seenNotesKey`, it also shows
+ * at load the notes of the running build the user has not seen, and
+ * remembers them as seen once shown in either dialog. Mount it once, under
+ * the app's `I18n` and twake-mui theme
  */
 export const NewVersionDialog = ({
   running,
@@ -200,13 +205,37 @@ export const NewVersionDialog = ({
     if (
       served !== null &&
       isNewBuild(running, served.build) &&
-      !declined.current.has(served.build)
+      !declined.current.has(served.build) &&
+      !isDeclinedHere(appName, served.build)
     ) {
       wasOffered.current = true
       setNotesAtLoad(null)
       setOffered(served)
     }
   }, intervalMs)
+
+  // Every open tab may offer the same build after a deployment: « Not now »
+  // in one closes the offer in the others
+  const offeredBuild = offered?.build ?? null
+  useEffect(() => {
+    if (offeredBuild === null) return
+    const closeOffer = (): void => {
+      declined.current.add(offeredBuild)
+      setOffered(null)
+    }
+    const onStorage = (event: StorageEvent): void => {
+      if (
+        event.key === declinedKey(appName) &&
+        event.newValue === offeredBuild
+      ) {
+        closeOffer()
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    // A decline written before the listener was there sent its event to no one
+    if (isDeclinedHere(appName, offeredBuild)) closeOffer()
+    return (): void => window.removeEventListener('storage', onStorage)
+  }, [appName, offeredBuild])
 
   // The one check at mount, for the notes of the build just loaded; the ref
   // keeps it once per page while the app passes a new fetchServed each render
@@ -243,7 +272,10 @@ export const NewVersionDialog = ({
 
   const notNow = (): void => {
     markShownSeen()
-    if (offered !== null) declined.current.add(offered.build)
+    if (offered !== null) {
+      declined.current.add(offered.build)
+      rememberDeclined(appName, offered.build)
+    }
     setOffered(null)
   }
 

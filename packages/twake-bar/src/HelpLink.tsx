@@ -7,10 +7,11 @@ import {
   MenuItem,
   MenuList
 } from '@linagora/twake-mui'
-import type { Sdk } from '@linagora/twake-sdk'
+import type { Flags, Sdk } from '@linagora/twake-sdk'
 import { useI18n } from 'twake-i18n'
 
 import { BarMenu } from './BarMenu.js'
+import { getFlag } from './helpers.js'
 import { useBarLocales } from './useBarLocales.js'
 import { useSdkData } from './useSdkData.js'
 
@@ -26,14 +27,20 @@ interface HelpItemBase {
 export type TwakeBarHelpItem = HelpItemBase &
   ({ href: string; onClick?: never } | { onClick: () => void; href?: never })
 
+const HELP_URL_FLAG = 'cozy.help.url'
+
+const asLink = (value: unknown): string | null =>
+  typeof value === 'string' && value !== '' ? value : null
+
 // An object: `useSdkData` takes a null as still loading
 const loadHelpLink = async (sdk: Sdk): Promise<{ href: string | null }> => {
-  const context = await sdk.getContext()
+  const [flags, context] = await Promise.all([
+    // Without the flags, the help link of the context still shows
+    sdk.getFlags().catch((): Flags => ({})),
+    sdk.getContext()
+  ])
   return {
-    href:
-      typeof context.help_link === 'string' && context.help_link !== ''
-        ? context.help_link
-        : null
+    href: asLink(getFlag(flags, HELP_URL_FLAG)) ?? asLink(context.help_link)
   }
 }
 
@@ -123,7 +130,10 @@ export const HelpMenu = ({
   )
 }
 
-/** The help of the platform (`help_link` of its context) with the host's */
+/**
+ * The help of the platform (the `cozy.help.url` flag, else `help_link` of its
+ * context) with the host's
+ */
 export const HelpLink = ({
   items
 }: {

@@ -1,3 +1,10 @@
+# @linagora/twake-websocket [1.3.0](https://github.com/linagora/twake-libs/compare/@linagora/twake-websocket@1.2.2...@linagora/twake-websocket@1.3.0) (2026-12-01)
+
+
+### Features
+
+* **twake-websocket:** add the connection popups ([#31](https://github.com/linagora/twake-libs/issues/31)) ([26ecd3a](https://github.com/linagora/twake-libs/commit/26ecd3ab61be5e6bc9b57841d4c0696ea6910eb5)), closes [linagora/twake-calendar-frontend#2171](https://github.com/linagora/twake-calendar-frontend/issues/2171) [linagora/twake-calendar-frontend#2155](https://github.com/linagora/twake-calendar-frontend/issues/2155)
+
 ## @linagora/twake-websocket [1.2.2](https://github.com/linagora/twake-libs/compare/@linagora/twake-websocket@1.2.1...@linagora/twake-websocket@1.2.2) (2026-11-26)
 
 

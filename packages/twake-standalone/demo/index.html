@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>twake-standalone demo</title>
+    <!-- A host with styles of its own, none of them made for the bar: they
+         must not reach it, and the bar must not change them -->
+    <style>
+      * {
+        box-sizing: content-box;
+      }
+      body {
+        margin: 0;
+        font-family: Georgia, serif;
+        background: #fdf6e3;
+        color: #073642;
+      }
+      button,
+      a {
+        color: crimson;
+        font-family: inherit;
+      }
+      main {
+        padding: 1rem;
+        display: grid;
+        gap: 1rem;
+        max-width: 40rem;
+      }
+      fieldset {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- The bar is a custom element, placed by the host where it wants it.
+         Attributes describe the app the bar is shown in. A child with a
+         `slot` attribute (left, center, search, right) stays in the page, so
+         with the styles of the host, and shows in that place of the bar -->
+    <twake-bar app-slug="mail" app-name="Mail" locale="en">
+      <input slot="search" type="search" placeholder="A slotted search" />
+    </twake-bar>
+
+    <!-- Below: controls for this demo only, a host needs none of them -->
+    <main>
+      <h1>A host without React</h1>
+      <fieldset>
+        <legend>A fake client</legend>
+        <button data-status="public">public</button>
+        <button data-status="waiting">waiting</button>
+        <button data-status="ready">ready</button>
+        <button id="no-sdk">no client</button>
+      </fieldset>
+      <fieldset>
+        <legend>Attributes</legend>
+        <button data-attr="theme" data-value="light">light</button>
+        <button data-attr="theme" data-value="dark">dark</button>
+        <button data-attr="locale" data-value="en">en</button>
+        <button data-attr="locale" data-value="fr">fr</button>
+      </fieldset>
+      <fieldset>
+        <legend>A real client: Twake.createSdk</legend>
+        <input id="platform-url" placeholder="https://alice.twake.example" />
+        <input id="id-token" placeholder="id token" />
+        <button id="real-sdk">create</button>
+      </fieldset>
+      <output id="log"></output>
+    </main>
+
+    <!-- One script, built by `npm run build`: it defines <twake-bar> and sets
+         `window.Twake`, with React, the theme and the client inside -->
+    <script src="../dist/twake-standalone.js"></script>
+    <script>
+      const bar = document.querySelector('twake-bar')
+      const log = document.getElementById('log')
+
+      // 1. What the host sets on the element
+
+      // A square of one color, in place of real app icons
+      const icon = color =>
+        `data:image/svg+xml,${encodeURIComponent(
+          `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="${color}"/></svg>`
+        )}`
+      bar.setAttribute('app-icon', icon('#297ef2'))
+      // What the bar shows off the platform: with no client ("no client"), or
+      // with a client that is not signed in ("public")
+      bar.fallback = {
+        helpLink: 'https://twake.app/support/',
+        apps: [{ name: 'Drive', href: '#drive', icon: icon('#34a853') }],
+        user: { name: 'Alice', email: 'alice@example.com' }
+      }
+      // The bar does not log out: the SSO session belongs to the host, which
+      // ends it when the user picks "Log out" in the bar
+      bar.addEventListener('logout', () => (log.textContent = 'logout'))
+
+      // 2. A fake client, to see the bar on the platform without a platform.
+      // It has what the bar reads on the client of `Twake.createSdk`: a status,
+      // its changes, and the data of the instance (apps, user, storage)
+
+      const apps = [
+        ['drive', '#34a853'],
+        ['chat', '#f29900'],
+        ['calendar', '#d93025'],
+        ['home', '#297ef2']
+      ].map(([slug, color]) => ({
+        id: `io.cozy.apps/${slug}`,
+        slug,
+        name: slug[0].toUpperCase() + slug.slice(1),
+        state: 'ready',
+        color,
+        links: { related: `#${slug}` }
+      }))
+      const listeners = new Set()
+      const fake = {
+        // The bar reads the home icon and the avatar at this URL: there is no
+        // platform here, so both are 404
+        platformURL: location.origin,
+        // `waiting`: the token exchange is not over, the bar shows a
+        // placeholder for the avatar. `ready`: signed in, the bar shows the
+        // menus of the platform. `public`: not signed in, it shows `fallback`
+        status: 'ready',
+        onStatusChange(listener) {
+          listeners.add(listener)
+          return () => listeners.delete(listener)
+        },
+        getApps: async () => apps,
+        getAllApps: async () => apps,
+        getFlags: async () => ({}),
+        getContext: async () => ({ help_link: 'https://twake.app/support/' }),
+        getShortcuts: async () => [],
+        getInstance: async () => ({
+          public_name: 'Alice',
+          email: 'alice@example.com',
+          diskUsage: 25e9,
+          diskQuota: 100e9
+        }),
+        getAppIconURL: async slug =>
+          icon(apps.find(app => app.slug === slug).color),
+        getAppURL: async (slug, path = '') => `#${slug}${path}`
+      }
+      // The client goes to the `sdk` property, which is write only: the host
+      // keeps its own reference to call the client
+      bar.sdk = fake
+
+      // 3. The controls of the demo
+
+      // The fake client changes status and tells its listeners, as the real
+      // one does when a token exchange ends
+      for (const button of document.querySelectorAll('[data-status]')) {
+        button.addEventListener('click', () => {
+          fake.status = button.dataset.status
+          bar.sdk = fake
+          listeners.forEach(listener => listener(fake.status))
+        })
+      }
+      // Without a client the bar is off the platform and shows `fallback`
+      document.getElementById('no-sdk').addEventListener('click', () => {
+        bar.sdk = null
+      })
+      // The bar follows its attributes: no `theme` means the one of the device
+      for (const button of document.querySelectorAll('[data-attr]')) {
+        button.addEventListener('click', () =>
+          bar.setAttribute(button.dataset.attr, button.dataset.value)
+        )
+      }
+      // What a real host does: the client exchanges the id token of the SSO
+      // session for a token of the platform, and the same client goes to the
+      // bar and stays in the host for its own calls (`sdk.fetchJSON`, ...).
+      // It needs a platform that allows this origin
+      document.getElementById('real-sdk').addEventListener('click', () => {
+        const sdk = window.Twake.createSdk({
+          platformURL: document.getElementById('platform-url').value,
+          idToken: document.getElementById('id-token').value
+        })
+        sdk.onStatusChange(status => (log.textContent = `sdk: ${status}`))
+        bar.sdk = sdk
+      })
+    </script>
+  </body>
+</html>

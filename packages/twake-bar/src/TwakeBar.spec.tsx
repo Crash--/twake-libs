@@ -87,6 +87,45 @@ describe('TwakeBar', () => {
     expect(onLogOut).toHaveBeenCalledTimes(1)
   })
 
+  it('takes the help link of the `cozy.help.url` flag over the context', async () => {
+    renderBar(
+      makeSdk({
+        context: { help_link: 'https://help.example' },
+        flags: { 'cozy.help.url': 'https://flag.example' }
+      })
+    )
+
+    expect(await screen.findByRole('link', { name: 'Help' })).toHaveAttribute(
+      'href',
+      'https://flag.example'
+    )
+  })
+
+  it('reads the `cozy.help.url` flag nested in an object', async () => {
+    renderBar(
+      makeSdk({
+        context: { help_link: 'https://help.example' },
+        flags: { 'cozy.help': { url: 'https://flag.example' } }
+      })
+    )
+
+    expect(await screen.findByRole('link', { name: 'Help' })).toHaveAttribute(
+      'href',
+      'https://flag.example'
+    )
+  })
+
+  it('keeps the help link of the context when the flags fail', async () => {
+    const sdk = makeSdk({ context: { help_link: 'https://help.example' } })
+    vi.spyOn(sdk, 'getFlags').mockRejectedValue(new Error('flags'))
+    renderBar(sdk)
+
+    expect(await screen.findByRole('link', { name: 'Help' })).toHaveAttribute(
+      'href',
+      'https://help.example'
+    )
+  })
+
   describe('help of the host', () => {
     const SUPPORT = {
       label: 'Get help or report a bug',
